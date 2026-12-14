@@ -36,4 +36,36 @@ router.get("/:id", async (req: Request, res: Response) => {
   }
 });
 
+router.post("/", async (req: Request, res: Response) => {
+  const { title, author, published_year, available } = req.body;
+
+  if (!title || !author) {
+    res.status(400).json({ error: "Title and author are required" });
+    return;
+  }
+
+  if (
+    published_year !== undefined &&
+    published_year !== null &&
+    published_year <= 0
+  ) {
+    res.status(400).json({ error: "Published year must be a positive number" });
+    return;
+  }
+
+  try {
+    const result = await pool.query(
+      `INSERT INTO books (title, author, published_year, available)
+       VALUES ($1, $2, $3, $4)
+       RETURNING *`,
+      [title, author, published_year ?? null, available ?? true],
+    );
+
+    res.status(201).json(result.rows[0]);
+  } catch (error) {
+    console.error("Error in POST /books:", error);
+    res.status(500).json({ error: "Failed to create book" });
+  }
+});
+
 export default router;
