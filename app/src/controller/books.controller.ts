@@ -1,13 +1,14 @@
 import { Router, Request, Response } from "express";
-import { pool } from "../db";
 import { logger } from "../logger";
+import * as bookService from "../service/book.service";
+import { validateBookInput } from "../service/book.validation";
 
 const router = Router();
 
 router.get("/", async (req: Request, res: Response) => {
   try {
-    const result = await pool.query("SELECT * FROM books ORDER BY id ASC");
-    res.status(200).json(result.rows);
+    const books = await bookService.getAllBooks();
+    res.status(200).json(books);
   } catch (error) {
     logger.error({ err: error }, "Failed to retrieve books");
     res.status(500).json({ error: "Internal server error" });
@@ -23,14 +24,14 @@ router.get("/:id", async (req: Request, res: Response) => {
   }
 
   try {
-    const result = await pool.query("SELECT * FROM books WHERE id = $1", [id]);
+    const book = await bookService.getBookById(id);
 
-    if (result.rows.length === 0) {
+    if (!book) {
       res.status(404).json({ error: "Book not found" });
       return;
     }
 
-    res.status(200).json(result.rows[0]);
+    res.status(200).json(book);
   } catch (error) {
     logger.error({ err: error, bookId: id }, "Failed to retrieve book");
     res.status(500).json({ error: "Internal server error" });
@@ -38,31 +39,17 @@ router.get("/:id", async (req: Request, res: Response) => {
 });
 
 router.post("/", async (req: Request, res: Response) => {
-  const { title, author, published_year, available } = req.body;
+  const body = req.body ?? {};
+  const validationError = validateBookInput(body);
 
-  if (!title || !author) {
-    res.status(400).json({ error: "Title and author are required" });
-    return;
-  }
-
-  if (
-    published_year !== undefined &&
-    published_year !== null &&
-    published_year <= 0
-  ) {
-    res.status(400).json({ error: "Published year must be a positive number" });
+  if (validationError) {
+    res.status(400).json({ error: validationError });
     return;
   }
 
   try {
-    const result = await pool.query(
-      `INSERT INTO books (title, author, published_year, available)
-       VALUES ($1, $2, $3, $4)
-       RETURNING *`,
-      [title, author, published_year ?? null, available ?? true],
-    );
-
-    res.status(201).json(result.rows[0]);
+    const newBook = await bookService.createBook(body);
+    res.status(201).json(newBook);
   } catch (error) {
     logger.error({ err: error }, "Failed to create book");
     res.status(500).json({ error: "Failed to create book" });
@@ -71,42 +58,29 @@ router.post("/", async (req: Request, res: Response) => {
 
 router.put("/:id", async (req: Request, res: Response) => {
   const id = Number(req.params.id);
-  const { title, author, published_year, available } = req.body;
+  const body = req.body ?? {};
 
   if (Number.isNaN(id)) {
     res.status(400).json({ error: "Invalid book ID" });
     return;
   }
 
-  if (!title || !author) {
-    res.status(400).json({ error: "Title and author are required" });
-    return;
-  }
+  const validationError = validateBookInput(body);
 
-  if (
-    published_year !== undefined &&
-    published_year !== null &&
-    published_year <= 0
-  ) {
-    res.status(400).json({ error: "Published year must be a positive number" });
+  if (validationError) {
+    res.status(400).json({ error: validationError });
     return;
   }
 
   try {
-    const result = await pool.query(
-      `UPDATE books
-       SET title = $1, author = $2, published_year = $3, available = $4
-       WHERE id = $5
-       RETURNING *`,
-      [title, author, published_year ?? null, available ?? true, id],
-    );
+    const updatedBook = await bookService.updateBook(id, body);
 
-    if (result.rows.length === 0) {
+    if (!updatedBook) {
       res.status(404).json({ error: "Book not found" });
       return;
     }
 
-    res.status(200).json(result.rows[0]);
+    res.status(200).json(updatedBook);
   } catch (error) {
     logger.error({ err: error, bookId: id }, "Failed to update book");
     res.status(500).json({ error: "Failed to update book" });
@@ -122,12 +96,9 @@ router.delete("/:id", async (req: Request, res: Response) => {
   }
 
   try {
-    const result = await pool.query(
-      "DELETE FROM books WHERE id = $1 RETURNING *",
-      [id],
-    );
+    const deleted = await bookService.deleteBook(id);
 
-    if (result.rows.length === 0) {
+    if (!deleted) {
       res.status(404).json({ error: "Book not found" });
       return;
     }
