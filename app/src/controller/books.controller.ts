@@ -112,4 +112,30 @@ router.put("/:id", async (req: Request, res: Response) => {
   }
 });
 
+router.delete("/:id", async (req: Request, res: Response) => {
+  const id = Number(req.params.id);
+
+  if (Number.isNaN(id)) {
+    res.status(400).json({ error: "Invalid book ID" });
+    return;
+  }
+
+  try {
+    const result = await pool.query(
+      "DELETE FROM books WHERE id = $1 RETURNING *",
+      [id],
+    );
+
+    if (result.rows.length === 0) {
+      res.status(404).json({ error: "Book not found" });
+      return;
+    }
+
+    res.status(204).send();
+  } catch (error) {
+    console.error(`Error in DELETE /books/${id}:`, error);
+    res.status(500).json({ error: "Failed to delete book" });
+  }
+});
+
 export default router;
