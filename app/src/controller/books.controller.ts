@@ -1,5 +1,6 @@
 import { Router, Request, Response } from "express";
 import { pool } from "../db";
+import { logger } from "../logger";
 
 const router = Router();
 
@@ -8,7 +9,7 @@ router.get("/", async (req: Request, res: Response) => {
     const result = await pool.query("SELECT * FROM books ORDER BY id ASC");
     res.status(200).json(result.rows);
   } catch (error) {
-    console.error("Error in GET /books", error);
+    logger.error({ err: error }, "Failed to retrieve books");
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -31,7 +32,7 @@ router.get("/:id", async (req: Request, res: Response) => {
 
     res.status(200).json(result.rows[0]);
   } catch (error) {
-    console.error(`Error in GET /books/${id}:`, error);
+    logger.error({ err: error, bookId: id }, "Failed to retrieve book");
     res.status(500).json({ error: "Internal server error" });
   }
 });
@@ -63,7 +64,7 @@ router.post("/", async (req: Request, res: Response) => {
 
     res.status(201).json(result.rows[0]);
   } catch (error) {
-    console.error("Error in POST /books:", error);
+    logger.error({ err: error }, "Failed to create book");
     res.status(500).json({ error: "Failed to create book" });
   }
 });
@@ -107,7 +108,7 @@ router.put("/:id", async (req: Request, res: Response) => {
 
     res.status(200).json(result.rows[0]);
   } catch (error) {
-    console.error(`Error in PUT /books/${id}:`, error);
+    logger.error({ err: error, bookId: id }, "Failed to update book");
     res.status(500).json({ error: "Failed to update book" });
   }
 });
@@ -133,7 +134,7 @@ router.delete("/:id", async (req: Request, res: Response) => {
 
     res.status(204).send();
   } catch (error) {
-    console.error(`Error in DELETE /books/${id}:`, error);
+    logger.error({ err: error, bookId: id }, "Failed to delete book");
     res.status(500).json({ error: "Failed to delete book" });
   }
 });
