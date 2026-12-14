@@ -68,4 +68,48 @@ router.post("/", async (req: Request, res: Response) => {
   }
 });
 
+router.put("/:id", async (req: Request, res: Response) => {
+  const id = Number(req.params.id);
+  const { title, author, published_year, available } = req.body;
+
+  if (Number.isNaN(id)) {
+    res.status(400).json({ error: "Invalid book ID" });
+    return;
+  }
+
+  if (!title || !author) {
+    res.status(400).json({ error: "Title and author are required" });
+    return;
+  }
+
+  if (
+    published_year !== undefined &&
+    published_year !== null &&
+    published_year <= 0
+  ) {
+    res.status(400).json({ error: "Published year must be a positive number" });
+    return;
+  }
+
+  try {
+    const result = await pool.query(
+      `UPDATE books
+       SET title = $1, author = $2, published_year = $3, available = $4
+       WHERE id = $5
+       RETURNING *`,
+      [title, author, published_year ?? null, available ?? true, id],
+    );
+
+    if (result.rows.length === 0) {
+      res.status(404).json({ error: "Book not found" });
+      return;
+    }
+
+    res.status(200).json(result.rows[0]);
+  } catch (error) {
+    console.error(`Error in PUT /books/${id}:`, error);
+    res.status(500).json({ error: "Failed to update book" });
+  }
+});
+
 export default router;
