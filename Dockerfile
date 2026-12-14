@@ -1,5 +1,5 @@
 # --- Stage 1: Build TypeScript ---
-FROM node:22.12.0-alpine AS builder
+FROM node:22.24.0-alpine AS builder
 
 WORKDIR /usr/src/app
 
@@ -12,11 +12,14 @@ RUN npm run build
 
 
 # --- Stage 2: Production runtime ---
-FROM node:22.12.0-alpine
+FROM node:22.24.0-alpine
 
 WORKDIR /usr/src/app
 
 ENV NODE_ENV=production
+
+# Apply latest Alpine security patches
+RUN apk upgrade --no-cache
 
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
