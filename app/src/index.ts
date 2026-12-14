@@ -1,3 +1,4 @@
+import "dotenv/config";
 import booksController from "./controller/books.controller";
 import express from "express";
 import pinoHttp from "pino-http";
@@ -12,7 +13,7 @@ import {
 
 const app = express();
 
-const port = process.env.PORT;
+const port = process.env.PORT || 3000;
 
 app.use(express.json());
 
