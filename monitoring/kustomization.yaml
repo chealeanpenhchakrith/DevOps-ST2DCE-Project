@@ -7,3 +7,13 @@ resources:
   - servicemonitor.yaml
   - prometheusrule.yaml
 
+# Grafana loads every ConfigMap labelled grafana_dashboard=1
+configMapGenerator:
+  - name: library-api-dashboard
+    namespace: monitoring
+    files:
+      - dashboards/library-api.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"
