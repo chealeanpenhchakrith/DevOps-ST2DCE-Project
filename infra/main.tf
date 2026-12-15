@@ -4,7 +4,7 @@ resource "kind_cluster" "this" {
   name            = var.cluster_name
   node_image      = var.node_image
   wait_for_ready  = true
-  kubeconfig_path = abspath("${path.module}/kubeconfig")
+  kubeconfig_path = abspath("${path.module}/kubeconfig-${var.cluster_name}")
 
   kind_config {
     kind        = "Cluster"

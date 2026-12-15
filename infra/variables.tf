@@ -32,3 +32,9 @@ variable "db_user" {
   type        = string
   default     = "library"
 }
+
+variable "enable_monitoring" {
+  description = "Install the observability stack (Prometheus, Grafana, Alertmanager, Loki, Alloy)."
+  type        = bool
+  default     = true
+}

@@ -22,3 +22,9 @@ output "db_secret_name" {
   description = "Secret holding the database credentials."
   value       = kubernetes_secret_v1.db_credentials.metadata[0].name
 }
+
+output "grafana_admin_password" {
+  description = "Grafana admin password (user: admin): terraform -chdir=infra output -raw grafana_admin_password"
+  value       = var.enable_monitoring ? random_password.grafana_admin[0].result : null
+  sensitive   = true
+}

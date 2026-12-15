@@ -1,0 +1,109 @@
+# Alert rules and SLO of the library API, loaded by Prometheus (kube-prometheus-stack).
+#
+# SLO (availability): 99% of the API requests succeed (no 5xx) over a rolling 30 days.
+#   SLI         = share of requests answered without a 5xx (/health and /metrics excluded)
+#   error budget = 1% of the requests over 30 days
+#
+# Alerts are symptom-based (what users see), following the multi-window
+# burn-rate method of the Google SRE workbook:
+#   burn rate 14.4 over 1h  -> 2% of the monthly budget gone in 1 hour  -> page
+#   burn rate 6    over 6h  -> 5% of the monthly budget gone in 6 hours -> ticket
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: library-api
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: library-api
+spec:
+  groups:
+    - name: library-api-slo
+      interval: 30s
+      rules:
+      - record: library:slo_availability:objective
+        expr: vector(0.99)
+      - record: library:sli_error_ratio:rate5m
+        expr: |
+          (sum(rate(http_requests_total{job="library-api",route!~"/health|/metrics",status_code=~"5.."}[5m])) or vector(0))
+          /
+          sum(rate(http_requests_total{job="library-api",route!~"/health|/metrics"}[5m]))
+      - record: library:sli_error_ratio:rate30m
+        expr: |
+          (sum(rate(http_requests_total{job="library-api",route!~"/health|/metrics",status_code=~"5.."}[30m])) or vector(0))
+          /
+          sum(rate(http_requests_total{job="library-api",route!~"/health|/metrics"}[30m]))
+      - record: library:sli_error_ratio:rate1h
+        expr: |
+          (sum(rate(http_requests_total{job="library-api",route!~"/health|/metrics",status_code=~"5.."}[1h])) or vector(0))
+          /
+          sum(rate(http_requests_total{job="library-api",route!~"/health|/metrics"}[1h]))
+      - record: library:sli_error_ratio:rate6h
+        expr: |
+          (sum(rate(http_requests_total{job="library-api",route!~"/health|/metrics",status_code=~"5.."}[6h])) or vector(0))
+          /
+          sum(rate(http_requests_total{job="library-api",route!~"/health|/metrics"}[6h]))
+      - record: library:sli_error_ratio:rate1d
+        expr: |
+          (sum(rate(http_requests_total{job="library-api",route!~"/health|/metrics",status_code=~"5.."}[1d])) or vector(0))
+          /
+          sum(rate(http_requests_total{job="library-api",route!~"/health|/metrics"}[1d]))
+      - record: library:sli_error_ratio:rate30d
+        expr: |
+          (sum(rate(http_requests_total{job="library-api",route!~"/health|/metrics",status_code=~"5.."}[30d])) or vector(0))
+          /
+          sum(rate(http_requests_total{job="library-api",route!~"/health|/metrics"}[30d]))
+      - record: library:http_request_duration_seconds:p95_5m
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{job="library-api",route!~"/health|/metrics"}[5m])))
+
+    - name: library-api-alerts
+      rules:
+      - alert: LibraryApiErrorBudgetBurnFast
+        expr: |
+          library:sli_error_ratio:rate1h > (14.4 * 0.01)
+          and
+          library:sli_error_ratio:rate5m > (14.4 * 0.01)
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Library API is burning its error budget fast"
+          description: "{{ $value | humanizePercentage }} of the requests failed (5xx) over the last hour. At this rate the 30-day error budget is gone in about 2 days."
+          runbook: "docs/runbook.md#api-returns-5xx-errors"
+
+      - alert: LibraryApiErrorBudgetBurnSlow
+        expr: |
+          library:sli_error_ratio:rate6h > (6 * 0.01)
+          and
+          library:sli_error_ratio:rate30m > (6 * 0.01)
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Library API is slowly burning its error budget"
+          description: "{{ $value | humanizePercentage }} of the requests failed (5xx) over the last 6 hours."
+          runbook: "docs/runbook.md#api-returns-5xx-errors"
+
+      - alert: LibraryApiHighLatency
+        expr: library:http_request_duration_seconds:p95_5m > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Library API is slow"
+          description: "p95 latency is {{ $value | humanizeDuration }} over the last 5 minutes (target: 500ms)."
+          runbook: "docs/runbook.md#api-is-slow"
+
+      - alert: LibraryApiUnavailable
+        expr: |
+          sum(kube_deployment_status_replicas_available{namespace="library",deployment="library-api"}) < 1
+          or
+          absent(kube_deployment_status_replicas_available{namespace="library",deployment="library-api"})
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Library API has no ready pod"
+          description: "No library-api pod is ready: the API is down for every user. Pods are not ready when /health fails, usually because the database is unreachable."
+          runbook: "docs/runbook.md#api-is-down-no-ready-pod"
