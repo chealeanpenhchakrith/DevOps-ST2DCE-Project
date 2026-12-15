@@ -13,4 +13,10 @@ resources:
   - configmap.yaml
   - postgres/service.yaml
   - postgres/statefulset.yaml
+  - api/deployment.yaml
 
+# Immutable tag = full commit SHA of the image pushed by the CI, so every
+# running pod can be traced back to a commit. Never deploy "latest".
+images:
+  - name: ghcr.io/chealeanpenhchakrith/devops-st2dce-project
+    newTag: 5f6cb2dd5d81f58b792857f3877448dc79c8df32
