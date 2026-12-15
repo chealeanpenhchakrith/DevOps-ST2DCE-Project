@@ -11,4 +11,6 @@ labels:
 resources:
   - namespace.yaml
   - configmap.yaml
+  - postgres/service.yaml
+  - postgres/statefulset.yaml
 
