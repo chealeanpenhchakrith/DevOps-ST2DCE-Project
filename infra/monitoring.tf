@@ -42,3 +42,32 @@ resource "helm_release" "kube_prometheus_stack" {
     value = random_password.grafana_admin[0].result
   }]
 }
+
+# Log storage
+resource "helm_release" "loki" {
+  count = local.monitoring_count
+
+  name       = "loki"
+  repository = "https://grafana.github.io/helm-charts"
+  chart      = "loki"
+  version    = "7.7.0"
+  namespace  = kubernetes_namespace_v1.monitoring[0].metadata[0].name
+  timeout    = 600
+
+  values = [file("${local.values_dir}/loki.yaml")]
+}
+
+# Log collection: tails every pod's stdout and ships it to Loki
+resource "helm_release" "alloy" {
+  count = local.monitoring_count
+
+  name       = "alloy"
+  repository = "https://grafana.github.io/helm-charts"
+  chart      = "alloy"
+  version    = "1.17.0"
+  namespace  = kubernetes_namespace_v1.monitoring[0].metadata[0].name
+
+  values = [file("${local.values_dir}/alloy.yaml")]
+
+  depends_on = [helm_release.loki]
+}
