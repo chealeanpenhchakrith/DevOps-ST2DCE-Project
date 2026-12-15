@@ -20,3 +20,15 @@ variable "worker_count" {
     error_message = "worker_count must be between 0 and 5."
   }
 }
+
+variable "namespace" {
+  description = "Namespace of the application (must match k8s/kustomization.yaml)."
+  type        = string
+  default     = "library"
+}
+
+variable "db_user" {
+  description = "PostgreSQL user of the application. The password is generated."
+  type        = string
+  default     = "library"
+}
