@@ -211,6 +211,8 @@ clouds or to a mix of on-premises and cloud:
 |---|---|
 | [`docs/architecture.md`](docs/architecture.md) | Components, flows, design decisions |
 | [`docs/runbook.md`](docs/runbook.md) | What to do when an alert fires |
+| [`docs/incident-timeline.md`](docs/incident-timeline.md) | Timeline of the incident of 2026-12-15 |
+| [`docs/postmortem.md`](docs/postmortem.md) | Blameless postmortem of that incident |
 | [`k8s/README.md`](k8s/README.md) | Kubernetes manifests, rollout, rollback |
 | [`infra/README.md`](infra/README.md) | Terraform, state, ephemeral environment |
 | [`monitoring/README.md`](monitoring/README.md) | Metrics, SLO, alerts, log queries |
