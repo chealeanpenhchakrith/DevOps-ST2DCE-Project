@@ -1,0 +1,24 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: library
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: library
+    includeSelectors: false
+
+# The namespace, the DB Secret and the postgres-initdb ConfigMap are created
+# by Terraform (infra/) or by hand (see README.md), not by this kustomization.
+resources:
+  - configmap.yaml
+  - postgres/service.yaml
+  - postgres/statefulset.yaml
+  - api/deployment.yaml
+  - api/service.yaml
+
+# Immutable tag = full commit SHA of the image pushed by the CI, so every
+# running pod can be traced back to a commit. Never deploy "latest".
+images:
+  - name: ghcr.io/chealeanpenhchakrith/devops-st2dce-project
+    newTag: 5f6cb2dd5d81f58b792857f3877448dc79c8df32

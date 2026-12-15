@@ -1,0 +1,11 @@
+# Non-sensitive configuration shared by the API and PostgreSQL.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: library-config
+data:
+  NODE_ENV: "production"
+  PORT: "3000"
+  DB_HOST: "postgres"
+  DB_PORT: "5432"
+  POSTGRES_DB: "library"

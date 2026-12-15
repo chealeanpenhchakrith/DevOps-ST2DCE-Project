@@ -1,0 +1,19 @@
+# Monitoring resources of the application, applied on top of the stack installed
+# by Terraform (infra/monitoring.tf):  kubectl apply -k monitoring
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - servicemonitor.yaml
+  - prometheusrule.yaml
+
+# Grafana loads every ConfigMap labelled grafana_dashboard=1
+configMapGenerator:
+  - name: library-api-dashboard
+    namespace: monitoring
+    files:
+      - dashboards/library-api.json
+    options:
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"

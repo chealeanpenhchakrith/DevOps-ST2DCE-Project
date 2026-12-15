@@ -74,6 +74,17 @@ jobs:
           vuln-type: "os,library"
           severity: "CRITICAL,HIGH"
 
+      # The scanned image is handed over to the deploy job (same image, same tag)
+      - name: Export image for the deployment job
+        run: docker save ${{ env.IMAGE_NAME }}:${{ github.sha }} -o /tmp/image.tar
+
+      - name: Upload image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: image
+          path: /tmp/image.tar
+          retention-days: 1
+
       - name: Log in to GitHub Container Registry (ghcr.io)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: docker/login-action@v3
@@ -91,3 +102,114 @@ jobs:
           tags: |
             ${{ env.IMAGE_NAME }}:${{ github.sha }}
             ${{ env.IMAGE_NAME }}:latest
+
+  terraform:
+    name: Terraform Format, Validate & Plan
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.2"
+
+      - name: Check formatting
+        run: terraform fmt -check -recursive
+
+      - name: Init
+        run: terraform init -input=false
+
+      - name: Validate
+        run: terraform validate
+
+      - name: Plan
+        run: terraform plan -input=false -no-color
+
+  deploy-ephemeral:
+    name: Deploy to Ephemeral Environment
+    runs-on: ubuntu-latest
+    needs: [build-and-scan-image, terraform]
+    env:
+      CLUSTER_NAME: ci-${{ github.run_id }}
+      KIND_VERSION: v0.33.0
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set lowercase image name
+        run: |
+          echo "IMAGE_NAME=$(echo ghcr.io/${{ github.repository }} | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
+
+      - name: Download image artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: image
+          path: /tmp
+
+      - name: Load image into Docker
+        run: docker load -i /tmp/image.tar
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.2"
+          terraform_wrapper: false
+
+      - name: Install kind
+        run: |
+          curl -fsSLo ./kind https://kind.sigs.k8s.io/dl/${KIND_VERSION}/kind-linux-amd64
+          sudo install -m 0755 ./kind /usr/local/bin/kind
+          rm ./kind
+
+      - name: Create ephemeral environment (terraform apply)
+        working-directory: infra
+        run: |
+          terraform init -input=false
+          # The observability stack is left out to keep the job fast: this
+          # environment only checks that the application deploys and answers.
+          terraform apply -input=false -auto-approve -var "cluster_name=${CLUSTER_NAME}" -var "enable_monitoring=false"
+          echo "KUBECONFIG=$(terraform output -raw kubeconfig_path)" >> $GITHUB_ENV
+
+      - name: Load image into the cluster
+        run: kind load docker-image --name "${CLUSTER_NAME}" "${IMAGE_NAME}:${GITHUB_SHA}"
+
+      - name: Deploy application (image tag = commit SHA)
+        run: |
+          sed -i "s|newTag: .*|newTag: ${GITHUB_SHA}|" k8s/kustomization.yaml
+          kubectl apply -k k8s
+          kubectl -n library annotate deployment/library-api --overwrite \
+            kubernetes.io/change-cause="CI run ${{ github.run_id }}: image ${GITHUB_SHA}"
+          kubectl -n library rollout status statefulset/postgres --timeout=180s
+          kubectl -n library rollout status deployment/library-api --timeout=180s
+          kubectl -n library rollout history deployment/library-api
+
+      - name: Smoke test
+        run: |
+          kubectl -n library port-forward svc/library-api 8080:80 &
+          for i in $(seq 1 30); do curl -fs localhost:8080/health && break; sleep 2; done
+          echo
+          curl -fsS localhost:8080/health | grep '"database":"connected"'
+          curl -fsS localhost:8080/books
+          echo
+          curl -fsS localhost:8080/metrics | grep '^http_requests_total'
+
+      - name: Show cluster state on failure
+        if: failure()
+        run: |
+          kubectl -n library get all || true
+          kubectl -n library describe pods || true
+          kubectl -n library logs -l app.kubernetes.io/name=library-api --tail=100 || true
+
+      - name: Destroy ephemeral environment (terraform destroy)
+        if: always()
+        working-directory: infra
+        run: |
+          terraform init -input=false
+          terraform destroy -input=false -auto-approve -var "cluster_name=${CLUSTER_NAME}" -var "enable_monitoring=false"
