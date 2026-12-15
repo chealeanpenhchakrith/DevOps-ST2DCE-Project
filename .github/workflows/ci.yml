@@ -172,7 +172,9 @@ jobs:
         working-directory: infra
         run: |
           terraform init -input=false
-          terraform apply -input=false -auto-approve -var "cluster_name=${CLUSTER_NAME}"
+          # The observability stack is left out to keep the job fast: this
+          # environment only checks that the application deploys and answers.
+          terraform apply -input=false -auto-approve -var "cluster_name=${CLUSTER_NAME}" -var "enable_monitoring=false"
           echo "KUBECONFIG=$(terraform output -raw kubeconfig_path)" >> $GITHUB_ENV
 
       - name: Load image into the cluster
@@ -210,4 +212,4 @@ jobs:
         working-directory: infra
         run: |
           terraform init -input=false
-          terraform destroy -input=false -auto-approve -var "cluster_name=${CLUSTER_NAME}"
+          terraform destroy -input=false -auto-approve -var "cluster_name=${CLUSTER_NAME}" -var "enable_monitoring=false"
