@@ -14,6 +14,7 @@ resources:
   - postgres/service.yaml
   - postgres/statefulset.yaml
   - api/deployment.yaml
+  - api/service.yaml
 
 # Immutable tag = full commit SHA of the image pushed by the CI, so every
 # running pod can be traced back to a commit. Never deploy "latest".
