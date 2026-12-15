@@ -1,0 +1,16 @@
+# Tells Prometheus to scrape GET /metrics on every library-api pod.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: library-api
+  namespace: library
+  labels:
+    app.kubernetes.io/name: library-api
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: library-api
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
