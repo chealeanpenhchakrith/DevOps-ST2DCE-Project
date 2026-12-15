@@ -5,7 +5,7 @@ Plain manifests assembled with Kustomize (built into `kubectl`, no extra tool ne
 ```
 k8s/
 ├── kustomization.yaml     # entry point: namespace, labels, image tag (commit SHA)
-├── namespace.yaml         # "library" namespace
+├── namespace.yaml         # "library" namespace (manual deploy only, Terraform creates it)
 ├── configmap.yaml         # non-sensitive config (port, DB host/name)
 ├── secret.example.yaml    # template for DB credentials (real file is git-ignored)
 ├── api/
@@ -29,24 +29,35 @@ k8s/
 
 ## Deploy
 
-Prerequisites: `kubectl` and a cluster. For a local cluster, [kind](https://kind.sigs.k8s.io/) works:
-
-```bash
-kind create cluster --name library
-```
+The namespace, the database Secret and the `postgres-initdb` ConfigMap are not part of
+`kustomization.yaml`: they are created by Terraform (recommended) or by hand.
 
 The image on `ghcr.io` is private. On kind, build it and load it into the cluster
-(the tag must match `newTag` in `kustomization.yaml`):
+(the tag must match `newTag` in `kustomization.yaml`). On another cluster, create an
+`imagePullSecret` for `ghcr.io` or make the package public.
+
+### With Terraform (recommended)
+
+`infra/` creates a kind cluster, the namespace, a generated database password and the
+init scripts (see [`infra/README.md`](../infra/README.md)). From the repository root:
 
 ```bash
+terraform -chdir=infra init
+terraform -chdir=infra apply
+export KUBECONFIG=$(terraform -chdir=infra output -raw kubeconfig_path)
+
 TAG=$(grep newTag k8s/kustomization.yaml | awk '{print $2}')
 docker build -t ghcr.io/chealeanpenhchakrith/devops-st2dce-project:$TAG .
 kind load docker-image --name library ghcr.io/chealeanpenhchakrith/devops-st2dce-project:$TAG
+
+kubectl apply -k k8s
+kubectl -n library rollout status statefulset/postgres
+kubectl -n library rollout status deployment/library-api
 ```
 
-On another cluster, create an `imagePullSecret` for `ghcr.io` or make the package public.
+### By hand, on any cluster
 
-Then, from the repository root:
+From the repository root, with `kubectl` pointing to the cluster:
 
 ```bash
 # 1. Namespace
@@ -97,6 +108,6 @@ kubectl -n library rollout undo deployment/library-api --to-revision=1
 ## Destroy
 
 ```bash
-kubectl delete namespace library     # removes everything, including the database volume
-kind delete cluster --name library   # if you used kind
+terraform -chdir=infra destroy        # with Terraform: removes the whole cluster
+kubectl delete namespace library      # by hand: removes everything, including the database volume
 ```
