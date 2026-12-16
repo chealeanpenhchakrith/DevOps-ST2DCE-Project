@@ -5,6 +5,9 @@ TEAM MEMBER :
   - LEE Zhuo Chan Stive
   - CHEA Leanpenhchakrith
 
+AI USAGE : 
+  - LLM (Claude and Gemini) : coding assistant
+
 A small REST API to manage books, backed by PostgreSQL. The application is intentionally simple:
 the project is about **operating** it with a complete DevOps toolchain, from the source code to a
 monitored and reproducible deployment on Kubernetes.
